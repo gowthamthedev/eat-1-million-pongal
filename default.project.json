@@ -1,0 +1,51 @@
+{
+  "name": "EatPongal",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      },
+      "$properties": {
+        "EnableMouseLockOption": false
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "PongalRice": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "SmoothPlastic",
+          "ColorMap": "rbxassetid://72445075624362",
+          "NormalMap": "rbxassetid://124583501630678",
+          "RoughnessMap": "rbxassetid://122081578981461",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "SakkaraiPongal": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Mud",
+          "ColorMap": "rbxassetid://92872307824806",
+          "NormalMap": "rbxassetid://129421025558349",
+          "RoughnessMap": "rbxassetid://126001640404468",
+          "StudsPerTile": 18,
+          "MaterialPattern": "Organic"
+        }
+      }
+    }
+  }
+}

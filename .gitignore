@@ -1,0 +1,19 @@
+# macOS / exFAT
+._*
+.DS_Store
+
+# Built places (rebuild with Rojo)
+build/
+*.rbxl
+*.rbxlx
+*.rbxm
+
+# Reference material that isn't ours, and large working files
+*.mp4
+reference/
+art/
+screenshots/
+
+# Internal working notes
+NOTES_*.md
+MORNING_REPORT.md
