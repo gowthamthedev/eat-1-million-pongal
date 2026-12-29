@@ -196,7 +196,7 @@ function ToolService.start(playerState, pile, match)
 				toolSwing:FireClient(other, player, id, effectPosition.X, effectPosition.Y, effectPosition.Z)
 			end
 		end
-		if full then
+		if full and not player:GetAttribute("Pass_AutoSell") then -- Auto-Sell pass sells it instead
 			announce:FireClient(player, "VayiruFull", {})
 		end
 	end

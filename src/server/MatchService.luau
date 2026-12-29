@@ -3,6 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Shop = require(Shared.Shop)
+local Rewards = require(script.Parent.Rewards)
 
 local MatchService = {}
 local announce
@@ -69,6 +71,7 @@ function MatchService.progress(amount)
 	end
 	for floor = floors + 1, uncovered do
 		announce:FireAllClients("FloorUncovered", {floor = floor})
+		Rewards.awardAll("Floor" .. floor)
 	end
 	if uncovered > floors then
 		floors = uncovered
@@ -128,6 +131,7 @@ local function reset()
 	setState("Resetting")
 	matches.pile.generate()
 	matches.mapBuilder.onReset()
+	Rewards.onMapReset()
 	bindPrompts()
 	resetCounters()
 	local spawnLocation = getMap().SpawnLocation
@@ -155,6 +159,12 @@ local function finish(player)
 	for _, participant in Players:GetPlayers() do
 		if matches.playerState.get(participant) then
 			local reward = if participant == player or participant:GetAttribute("Eaten") > 0 then Config.VAULT_THANGA_BONUS else 0
+			if reward > 0 then
+				Rewards.award(participant, "Pongalo")
+				if elapsed < Shop.SPEED_RUN_SECONDS then
+					Rewards.award(participant, "SpeedRun")
+				end
+			end
 			local newBest = reward > 0 and matches.playerState.rewardRun(participant, elapsed, reward)
 			completeEvent:FireClient(participant, {
 				time = elapsed, eaten = runEaten, thanga = reward, newBest = newBest,
@@ -166,6 +176,25 @@ local function finish(player)
 			reset()
 		end
 	end)
+end
+
+-- Sell the belly to the doctor. auto = the Auto-Sell pass did it (no clinic walk).
+function MatchService.deposit(player, auto)
+	local belly = player:GetAttribute("Vayiru")
+	if not MatchService.isPlaying() or belly <= 0 then
+		return false
+	end
+	local mult = player:GetAttribute("CashMult")
+	if player:GetAttribute("Pass_DoubleRupees") then
+		mult *= Shop.DOUBLE_RUPEES_MULT
+	end
+	local rupees = math.floor(belly * mult)
+	local sugar = Config.sugarReading(belly, player:GetAttribute("VayiruMax"))
+	player:SetAttribute("Vayiru", 0)
+	player:SetAttribute("Rupees", player:GetAttribute("Rupees") + rupees)
+	announce:FireClient(player, "Deposit", {rupees = rupees, pongal = belly, sugar = sugar, auto = auto or nil})
+	Rewards.award(player, "FirstSale")
+	return true
 end
 
 function MatchService.resetRun()
@@ -233,15 +262,7 @@ bindPrompts = function()
 			if not matches.playerState.allow(player, "Deposit", 2, 2) or not canInteract(player, prompt) then
 				return
 			end
-			local belly = player:GetAttribute("Vayiru")
-			if belly <= 0 then
-				return
-			end
-			local rupees = math.floor(belly * player:GetAttribute("CashMult"))
-			local sugar = Config.sugarReading(belly, player:GetAttribute("VayiruMax"))
-			player:SetAttribute("Vayiru", 0)
-			player:SetAttribute("Rupees", player:GetAttribute("Rupees") + rupees)
-			announce:FireClient(player, "Deposit", {rupees = rupees, pongal = belly, sugar = sugar})
+			MatchService.deposit(player, false)
 		end))
 	end
 

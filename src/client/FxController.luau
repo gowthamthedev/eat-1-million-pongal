@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 local Strings = require(Shared:WaitForChild("Strings"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 
 local Format = require(script.Parent:WaitForChild("Format"))
 local PileTerrain = require(script.Parent:WaitForChild("PileTerrain"))
@@ -315,8 +316,9 @@ local function applyLightingForTier(tier: QualityPolicy.TierName)
 			atmosphereEffect.Offset = 0.2
 			atmosphereEffect.Color = baseColor
 			atmosphereEffect.Decay = baseDecay
-			atmosphereEffect.Glare = 0
-			atmosphereEffect.Haze = 0.4
+			-- Dec 29: a little glare scatters warm light round the low sun (atmospheric scattering).
+			atmosphereEffect.Glare = 0.2
+			atmosphereEffect.Haze = 0.5
 		end
 	else -- Ultra
 		bloomEffect.Enabled = true
@@ -337,8 +339,8 @@ local function applyLightingForTier(tier: QualityPolicy.TierName)
 			atmosphereEffect.Offset = 0.2
 			atmosphereEffect.Color = baseColor
 			atmosphereEffect.Decay = baseDecay
-			atmosphereEffect.Glare = 0.05
-			atmosphereEffect.Haze = 0.5
+			atmosphereEffect.Glare = 0.3 -- Dec 29: sun scattering halo (was 0.05)
+			atmosphereEffect.Haze = 0.7 -- distant palms and fields fade into blue haze (was 0.5)
 		end
 	end
 end
@@ -429,8 +431,8 @@ local function createPopupSlot(): { part: Part, gui: BillboardGui, label: TextLa
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.BuilderSansBold
-	label.TextScaled = true
+	label.FontFace = Fonts.Strong
+	Fonts.fit(label, 28)
 	label.TextColor3 = Color3.fromRGB(255, 224, 92)
 	label.Text = ""
 	label.Parent = gui

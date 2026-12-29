@@ -44,7 +44,7 @@ function UpgradeService.start(playerState, match)
 		level += 1
 		player:SetAttribute("Lvl_" .. id, level)
 		if id == "Vayiru" then
-			player:SetAttribute("VayiruMax", upgrade.values[level + 1])
+			playerState.refreshCapacity(player) -- includes the VIP pass's bigger belly
 		elseif id == "CashBonus" then
 			player:SetAttribute("CashMult", upgrade.values[level + 1])
 		end

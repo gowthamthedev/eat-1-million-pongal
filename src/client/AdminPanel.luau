@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 
 local Format = require(script.Parent:WaitForChild("Format"))
 
@@ -34,9 +35,9 @@ local THEME = {
 	Danger = Color3.fromRGB(178, 52, 48),
 }
 
-local FONT_BOLD = Enum.Font.BuilderSansBold
-local FONT_MED = Enum.Font.BuilderSansMedium
-local FONT_MONO = Enum.Font.Code
+local FONT_BOLD = Fonts.Strong
+local FONT_MED = Fonts.Body
+local FONT_MONO = Fonts.Mono
 
 local localPlayer = Players.LocalPlayer
 local connections: { RBXScriptConnection } = {}
@@ -96,7 +97,7 @@ local function makeLabel(parent: GuiObject, props: {
 	anchor: Vector2?,
 	text: string?,
 	color: Color3?,
-	font: Enum.Font?,
+	font: Font?,
 	textSize: number?,
 	alignX: Enum.TextXAlignment?,
 	zIndex: number?,
@@ -108,7 +109,7 @@ local function makeLabel(parent: GuiObject, props: {
 	l.BackgroundTransparency = 1
 	l.Text = props.text or ""
 	l.TextColor3 = props.color or THEME.Text
-	l.Font = props.font or FONT_MED
+	l.FontFace = props.font or FONT_MED
 	l.TextSize = props.textSize or 14
 	l.TextXAlignment = props.alignX or Enum.TextXAlignment.Left
 	l.TextTruncate = Enum.TextTruncate.AtEnd
@@ -126,7 +127,7 @@ local function makeButton(parent: GuiObject, props: {
 	text: string?,
 	textColor: Color3?,
 	textSize: number?,
-	font: Enum.Font?,
+	font: Font?,
 	cornerPx: number?,
 	zIndex: number?,
 }): (TextButton, UIStroke)
@@ -136,7 +137,7 @@ local function makeButton(parent: GuiObject, props: {
 	if props.anchor then b.AnchorPoint = props.anchor end
 	b.BackgroundColor3 = props.bg or THEME.Control
 	b.AutoButtonColor = true
-	b.Font = props.font or FONT_BOLD
+	b.FontFace = props.font or FONT_BOLD
 	b.TextSize = props.textSize or 13
 	b.Text = props.text or ""
 	b.TextColor3 = props.textColor or THEME.Text
@@ -166,7 +167,7 @@ local function makeInput(parent: GuiObject, props: {
 	tb.PlaceholderText = props.placeholder
 	tb.Text = props.text or ""
 	tb.ClearTextOnFocus = false
-	tb.Font = FONT_MED
+	tb.FontFace = FONT_MED
 	tb.TextSize = 14
 	tb.TextXAlignment = Enum.TextXAlignment.Left
 	tb.ClipsDescendants = true
@@ -1011,7 +1012,7 @@ local function buildUI()
 		navBtn.Size = UDim2.new(1, 0, 0, 34)
 		navBtn.BackgroundColor3 = THEME.Sidebar
 		navBtn.AutoButtonColor = true
-		navBtn.Font = FONT_BOLD
+		navBtn.FontFace = FONT_BOLD
 		navBtn.Text = tabInfo.label
 		navBtn.TextSize = 13
 		navBtn.TextXAlignment = Enum.TextXAlignment.Left

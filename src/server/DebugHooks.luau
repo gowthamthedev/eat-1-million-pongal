@@ -5,6 +5,7 @@
 --   game.ServerStorage.PongalDebug:Invoke("finish")                 -- jump to the goal (enables the vault)
 --   game.ServerStorage.PongalDebug:Invoke("eatfloor", 0.97)         -- eat 97% of the current floor (tests the lift)
 --   game.ServerStorage.PongalDebug:Invoke("state")                  -- run summary string
+--   game.ServerStorage.PongalDebug:Invoke("win" | "reset" | "deposit") -- finish the run / new run / sell belly
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +32,12 @@ function DebugHooks.start(matchService: any)
 			if left > 0 then
 				matchService.progress(left)
 			end
+		elseif cmd == "win" then -- open the vault as the first player (results screen, badges)
+			matchService.forceFinish(game:GetService("Players"):GetPlayers()[1])
+		elseif cmd == "reset" then -- start a fresh run now
+			matchService.resetRun()
+		elseif cmd == "deposit" then -- sell the first player's belly
+			matchService.deposit(game:GetService("Players"):GetPlayers()[1], false)
 		end
 		return string.format(
 			"RunState=%s RunEaten=%s/%s Floors=%s FloorProgress=%s Version=%s",

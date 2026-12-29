@@ -13,6 +13,8 @@ local MatchService = require(script.MatchService)
 local ToolService = require(script.ToolService)
 local UpgradeService = require(script.UpgradeService)
 local AdminService = require(script.AdminService)
+local ShopService = require(script.ShopService)
+local Rewards = require(script.Rewards)
 
 MapBuilder.build()
 PileService.generate()
@@ -22,6 +24,9 @@ require(script.DebugHooks).start(MatchService) -- Studio-only test hooks (Claude
 ToolService.start(PlayerState, PileService, MatchService)
 UpgradeService.start(PlayerState, MatchService)
 AdminService.start(PlayerState, MatchService, PileService, MapBuilder)
+ShopService.start(PlayerState, MatchService)
+Rewards.start()
+PlayerState.bindRemote(Net.get("GuideDone"), 0, 1, 2, PlayerState.markGuideDone)
 PlayerState.start(function(player)
 	player.RespawnLocation = workspace.Map.SpawnLocation
 	PileService.sendSnapshot(player)

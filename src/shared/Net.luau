@@ -35,6 +35,10 @@ Net.EVENTS = {
 	"AdminCommand",
 	-- S->C  (kind: string, data: any)   admin sync/logs/feedback to authorized admins only
 	"AdminSync",
+	-- C->S  (itemKey: string)   a Shop.PASSES / Shop.PRODUCTS key; the server opens the Robux prompt
+	"ShopBuy",
+	-- C->S  ()   the first-time guide is finished or skipped; saved so it never shows again
+	"GuideDone",
 }
 
 -- RemoteFunctions (none yet)

@@ -45,6 +45,138 @@
           "StudsPerTile": 18,
           "MaterialPattern": "Organic"
         }
+      },
+      "RedOxide": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://117736409260067",
+          "NormalMap": "rbxassetid://139085799633737",
+          "RoughnessMap": "rbxassetid://115432997441153",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "LimePlaster": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "ColorMap": "rbxassetid://114013956751869",
+          "NormalMap": "rbxassetid://104082564598803",
+          "RoughnessMap": "rbxassetid://114364010518728",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "PeelingPaint": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "ColorMap": "rbxassetid://134619877876830",
+          "NormalMap": "rbxassetid://73893734718356",
+          "RoughnessMap": "rbxassetid://133282220757498",
+          "StudsPerTile": 20,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Teak": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "ColorMap": "rbxassetid://94878801152959",
+          "NormalMap": "rbxassetid://110145887460156",
+          "RoughnessMap": "rbxassetid://119057605594895",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "TeakPlanks": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://94878801152959",
+          "NormalMap": "rbxassetid://110145887460156",
+          "RoughnessMap": "rbxassetid://119057605594895",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "ClayTile": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "RoofShingles",
+          "ColorMap": "rbxassetid://111667227130556",
+          "NormalMap": "rbxassetid://104393818386686",
+          "RoughnessMap": "rbxassetid://97294963158582",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "VillageGrass": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Grass",
+          "ColorMap": "rbxassetid://94165014691584",
+          "NormalMap": "rbxassetid://76923033670635",
+          "RoughnessMap": "rbxassetid://92302340359410",
+          "StudsPerTile": 22,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "PackedMud": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "ColorMap": "rbxassetid://134055919347693",
+          "NormalMap": "rbxassetid://95062651508902",
+          "RoughnessMap": "rbxassetid://86422149701638",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "EmberLogs": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "ColorMap": "rbxassetid://121291784952336",
+          "NormalMap": "rbxassetid://72455726126398",
+          "RoughnessMap": "rbxassetid://138945749847211",
+          "StudsPerTile": 3,
+          "MaterialPattern": "Organic",
+          "EmissiveMaskContent": {
+            "Content": {
+              "Uri": "rbxassetid://75999156921388"
+            }
+          },
+          "EmissiveStrength": 4,
+          "EmissiveTint": [
+            1,
+            0.59,
+            0.27
+          ]
+        }
+      },
+      "EmberBed": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://121291784952336",
+          "NormalMap": "rbxassetid://72455726126398",
+          "RoughnessMap": "rbxassetid://138945749847211",
+          "StudsPerTile": 2.5,
+          "MaterialPattern": "Organic",
+          "EmissiveMaskContent": {
+            "Content": {
+              "Uri": "rbxassetid://75999156921388"
+            }
+          },
+          "EmissiveStrength": 5,
+          "EmissiveTint": [
+            1,
+            0.55,
+            0.24
+          ]
+        }
       }
     }
   }

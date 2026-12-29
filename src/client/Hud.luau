@@ -13,13 +13,21 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 local Strings = require(Shared:WaitForChild("Strings"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 
 local Format = require(script.Parent:WaitForChild("Format"))
 local FxController = require(script.Parent:WaitForChild("FxController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local PileRenderer = require(script.Parent:WaitForChild("PileRenderer"))
 
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+
 local Hud = {}
+
+-- Other client modules (shop, guide) hook in here (Claude, Dec 29).
+type ShopHooks = { toggle: () -> (), close: () -> (), isOpen: () -> boolean }
+local shopHooks: ShopHooks? = nil
+local languageListeners: { () -> () } = {}
 
 -- Warm Tamil-festival palette
 local PALETTE = {
@@ -37,8 +45,9 @@ local PALETTE = {
 	Gold = Color3.fromRGB(255, 210, 60),
 }
 
-local FONT_BOLD = Enum.Font.FredokaOne
-local FONT_MED = Enum.Font.BuilderSansMedium
+local FONT_TITLE = Fonts.Title
+local FONT_BOLD = Fonts.Strong
+local FONT_MED = Fonts.Body
 
 -- From YourUpgradesUI!.rbxm (ItsArab's Roblox Simulator Upgrade GUI).
 local UPGRADE_ART = {
@@ -71,6 +80,8 @@ local langBtn: TextButton
 local graphicsBtn: TextButton
 local sprintBtn: TextButton
 local camBtn: TextButton
+local musicBtn: TextButton
+local shopToggleBtn: TextButton
 local syncingPill: TextLabel
 
 -- Bottom-left refs
@@ -131,9 +142,7 @@ local resultsModal: Frame
 local resultsTitleLbl: TextLabel
 local resultsSubLbl: TextLabel
 local resultsBestLbl: TextLabel
-local resultsTimeLbl: TextLabel
-local resultsEatenLbl: TextLabel
-local resultsThangaLbl: TextLabel
+local resultsRows: { [string]: { name: TextLabel, value: TextLabel } } = {}
 local resultsResetLbl: TextLabel
 local resultsCloseBtn: TextButton
 local lastRunResults: { time: number, eaten: number, thanga: number, newBest: boolean }? = nil
@@ -176,7 +185,7 @@ local function addUpgradeArt(parent: Frame, asset: string, radius: number, trans
 	art.Name = "KitArtwork"
 	art.BackgroundTransparency = 1
 	art.Size = UDim2.fromScale(1, 1)
-	art.ZIndex = parent.ZIndex
+	art.ZIndex = 0 -- behind everything else in the frame (it used to cover the shop's cards)
 	art.Image = asset
 	art.ImageTransparency = transparency
 	addCorner(art, radius)
@@ -238,6 +247,11 @@ local function renderIcon(parent: GuiObject, kind: string, size: UDim2, position
 			mesh.Material = metal
 			mesh.Color = Color3.fromHex(item[2])
 			mesh.CFrame = if kind == "Spoon" then CFrame.Angles(0, math.pi, math.rad(-32)) else CFrame.identity
+			-- Load it before showing it: the picture was blank the first time a window opened.
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync({ mesh })
+			end)
+			if not view.Parent then mesh:Destroy() return end
 			mesh.Parent = view
 			if kind == "Pongal" then
 				piece(ball, v(1.9,0.68,1.9), cf(0,mesh.Size.Y*0.40,0), "FFDC92", Enum.Material.Sand)
@@ -274,10 +288,9 @@ local function makeTextLabel(parent: GuiObject, props: {
 	anchor: Vector2?,
 	text: string?,
 	color: Color3?,
-	font: Enum.Font?,
+	font: Font?,
 	alignX: Enum.TextXAlignment?,
-	scaled: boolean?,
-	textSize: number?,
+	textSize: number?, -- drawn at this size; shrinks only if it doesn't fit (Fonts.fit)
 	zIndex: number?,
 }): TextLabel
 	local l = Instance.new("TextLabel")
@@ -287,10 +300,9 @@ local function makeTextLabel(parent: GuiObject, props: {
 	l.BackgroundTransparency = 1
 	l.Text = props.text or ""
 	l.TextColor3 = props.color or PALETTE.Tamarind
-	l.Font = props.font or FONT_BOLD
+	l.FontFace = props.font or FONT_BOLD
 	l.TextXAlignment = props.alignX or Enum.TextXAlignment.Center
-	l.TextScaled = if props.scaled ~= nil then props.scaled else true
-	if props.textSize then l.TextSize = props.textSize end
+	Fonts.fit(l, props.textSize or 18)
 	if props.zIndex then l.ZIndex = props.zIndex end
 	l.Parent = parent
 	return l
@@ -306,6 +318,7 @@ local function makeChunkyButton(parent: GuiObject, props: {
 	corner: number?,
 	text: string?,
 	textColor: Color3?,
+	textSize: number?,
 	zIndex: number?,
 }): (TextButton, UIStroke)
 	local b = Instance.new("TextButton")
@@ -314,10 +327,10 @@ local function makeChunkyButton(parent: GuiObject, props: {
 	if props.anchor then b.AnchorPoint = props.anchor end
 	b.BackgroundColor3 = props.bg
 	b.AutoButtonColor = true
-	b.Font = FONT_BOLD
+	b.FontFace = FONT_BOLD
 	b.Text = props.text or ""
 	b.TextColor3 = props.textColor or PALETTE.KolamWhite
-	b.TextScaled = true
+	Fonts.fit(b, props.textSize or 18)
 	if props.zIndex then b.ZIndex = props.zIndex end
 	b.Parent = parent
 	addCorner(b, props.corner or 12)
@@ -333,6 +346,71 @@ local function makeChunkyButton(parent: GuiObject, props: {
 	})
 	face.Parent = b
 	return b, stroke
+end
+
+-- Every window is built from these two, so they all match: dark panel, gold border, teal title
+-- bar, red Close button. Content starts WINDOW_TOP below the panel's top edge.
+local WINDOW_TOP = 66
+local CLOSE_RED = Color3.fromRGB(196, 44, 58)
+
+local function makePanel(name: string, size: UDim2, maxSize: Vector2, zIndex: number): Frame
+	local panel = Instance.new("Frame")
+	panel.Name = name
+	panel.Size = size
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.BackgroundColor3 = UPGRADE_PANEL
+	panel.Visible = false
+	panel.Active = true
+	panel.ZIndex = zIndex
+	addCorner(panel, 18)
+	addStroke(panel, UPGRADE_GOLD, 3)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = maxSize
+	limit.Parent = panel
+	panel.Parent = screenGui
+	return panel
+end
+
+local function makeWindow(name: string, size: UDim2, maxSize: Vector2, zIndex: number): (Frame, TextLabel, TextButton)
+	local panel = makePanel(name, size, maxSize, zIndex)
+	addUpgradeArt(panel, UPGRADE_ART.Panel, 18, 0.7)
+
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.Size = UDim2.new(1, -20, 0, 46)
+	header.Position = UDim2.fromOffset(10, 10)
+	header.BackgroundColor3 = UPGRADE_ACCENT
+	header.ZIndex = zIndex + 1
+	header.Parent = panel
+	addCorner(header, 12)
+	addStroke(header, UPGRADE_INK, 2)
+	addUpgradeArt(header, UPGRADE_ART.Header, 12, 0.25)
+
+	local title = makeTextLabel(header, {
+		textSize = 28,
+		size = UDim2.new(1, -124, 0, 38),
+		pos = UDim2.fromOffset(12, 4),
+		color = Color3.new(1, 1, 1),
+		font = FONT_TITLE,
+		alignX = Enum.TextXAlignment.Left,
+		zIndex = zIndex + 2,
+	})
+	title.TextStrokeColor3 = UPGRADE_INK
+	title.TextStrokeTransparency = 0.2
+
+	local close = makeChunkyButton(header, {
+		size = UDim2.fromOffset(96, 34),
+		pos = UDim2.new(1, -6, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		bg = CLOSE_RED,
+		strokeColor = UPGRADE_INK,
+		strokeWidth = 2,
+		text = "Close",
+		corner = 10,
+		zIndex = zIndex + 2,
+	})
+	return panel, title, close
 end
 
 local updateBottomLayout: () -> ()
@@ -473,10 +551,9 @@ local function refreshGraphicsModal()
 	for optName, info in graphicsOptionBtns do
 		info.btn.Text = Strings.get("Graphics_" .. optName, currentLang)
 		local selected = (optName == mode)
-		info.btn.BackgroundColor3 = if selected then PALETTE.Turmeric else PALETTE.KolamCream
-		info.btn.TextColor3 = if selected then PALETTE.Tamarind else PALETTE.Tamarind
-		info.stroke.Color = if selected then PALETTE.BananaLeafDark else PALETTE.TerracottaDark
-		info.stroke.Thickness = if selected then 3 else 1.5
+		info.btn.BackgroundColor3 = if selected then PALETTE.Turmeric else UPGRADE_ROW
+		info.btn.TextColor3 = if selected then PALETTE.Tamarind else PALETTE.KolamWhite
+		info.stroke.Color = if selected then PALETTE.KolamWhite else UPGRADE_INK
 	end
 end
 
@@ -675,9 +752,12 @@ local function refreshResultsText()
 	resultsSubLbl.Text = Strings.get("Results_Subtitle", currentLang)
 	resultsBestLbl.Visible = lastRunResults.newBest
 	resultsBestLbl.Text = Strings.get("Results_NewBest", currentLang)
-	resultsTimeLbl.Text = Strings.get("Results_Time", currentLang, { time = Format.time(lastRunResults.time) })
-	resultsEatenLbl.Text = Strings.get("Results_Eaten", currentLang, { eaten = Format.number(lastRunResults.eaten, currentLang) })
-	resultsThangaLbl.Text = Strings.get("Results_Thanga", currentLang, { thanga = Format.number(lastRunResults.thanga, currentLang) })
+	for key, row in resultsRows do
+		row.name.Text = Strings.get(key, currentLang)
+	end
+	resultsRows.Results_Time.value.Text = Format.time(lastRunResults.time)
+	resultsRows.Results_Eaten.value.Text = Format.number(lastRunResults.eaten, currentLang)
+	resultsRows.Results_Thanga.value.Text = Strings.get("Results_ThangaValue", currentLang, { thanga = Format.number(lastRunResults.thanga, currentLang) })
 	resultsResetLbl.Text = Strings.get("Results_Resetting", currentLang)
 	resultsCloseBtn.Text = Strings.get("Hud_Close", currentLang)
 end
@@ -686,6 +766,9 @@ local function refreshStaticLocalizedText()
 	langBtn.Text = Strings.LANGUAGE_LABELS[currentLang]
 	local caption = upgradesToggleBtn:FindFirstChild("Caption") :: TextLabel
 	caption.Text = Strings.get("Hud_Upgrades", currentLang)
+	local shopCaption = shopToggleBtn:FindFirstChild("Caption") :: TextLabel
+	shopCaption.Text = Strings.get("Shop_Button", currentLang)
+	musicBtn.Text = Strings.get(if Sfx.isMusicOn() then "Hud_MusicOn" else "Hud_MusicOff", currentLang)
 	upgradesTitleLabel.Text = Strings.get("Hud_Upgrades", currentLang)
 	upgradesCloseBtn.Text = Strings.get("Hud_Close", currentLang)
 	syncingPill.Text = Strings.get("Hud_Syncing", currentLang)
@@ -709,6 +792,9 @@ local function refreshStaticLocalizedText()
 	refreshUpgradeCards()
 	refreshGraphicsModal()
 	refreshResultsText()
+	for _, listener in languageListeners do
+		task.spawn(listener)
+	end
 end
 
 local function pushBanner(text: string, bgColor: Color3?)
@@ -720,6 +806,7 @@ local function pushBanner(text: string, bgColor: Color3?)
 	addStroke(f, PALETTE.KolamWhite, 2)
 
 	local lbl = makeTextLabel(f, {
+		textSize = 19,
 		size = UDim2.new(1, -16, 1, -6),
 		pos = UDim2.fromOffset(8, 3),
 		text = text,
@@ -780,6 +867,10 @@ local function onAnnounce(key: string, args: { [string]: any }?)
 	if key == "Deposit" and args then
 		fmtArgs.rupees = Format.number(tonumber(args.rupees) or 0, currentLang)
 		fmtArgs.pongal = Format.number(tonumber(args.pongal) or 0, currentLang)
+	elseif key == "ShopThanks" and args and args.item then
+		fmtArgs.item = Strings.get("Shop_" .. tostring(args.item) .. "_Name", currentLang)
+	elseif key == "ShopFailed" and args and args.reason then
+		fmtArgs.reason = Strings.get("ShopReason_" .. tostring(args.reason), currentLang)
 	elseif (key == "UpgradeBought" or key == "UpgradeFailed") and args and args.id then
 		local upgKey = "Upg_" .. tostring(args.id) .. "_Name"
 		local localizedName = Strings.get(upgKey, currentLang)
@@ -797,11 +888,11 @@ local function onAnnounce(key: string, args: { [string]: any }?)
 
 	local msg = Strings.get(key, currentLang, fmtArgs)
 	local bg = PALETTE.Terracotta
-	if key == "Deposit" or key == "UpgradeBought" then
+	if key == "Deposit" or key == "UpgradeBought" or key == "ShopThanks" then
 		bg = PALETTE.BananaLeaf
 	elseif key == "NeiFever" or key == "VaultReady" or key == "PongaloPongal" or key == "AdminBroadcast" then
 		bg = Color3.fromRGB(205, 130, 18)
-	elseif key == "VayiruFull" or key == "UpgradeFailed" then
+	elseif key == "VayiruFull" or key == "UpgradeFailed" or key == "ShopFailed" then
 		bg = PALETTE.FullRed
 	end
 
@@ -816,6 +907,9 @@ local function onRunComplete(results: { time: number, eaten: number, thanga: num
 	upgradesModal.Visible = false
 	graphicsOpen = false
 	graphicsModal.Visible = false
+	if shopHooks then
+		shopHooks.close()
+	end
 end
 
 local function buildUI()
@@ -851,6 +945,7 @@ local function buildUI()
 
 	renderIcon(topPanel, "Pongal", UDim2.fromOffset(55, 55), UDim2.fromOffset(3, 3))
 	counterLabel = makeTextLabel(topPanel, {
+		textSize = 25,
 		size = UDim2.new(0.72, -64, 0, 32),
 		pos = UDim2.fromOffset(62, 3),
 		text = "0 / 1,000,000",
@@ -859,6 +954,7 @@ local function buildUI()
 	})
 
 	timerLabel = makeTextLabel(topPanel, {
+		textSize = 22,
 		size = UDim2.new(0.25, 0, 0, 28),
 		pos = UDim2.new(0.97, 0, 0, 6),
 		anchor = Vector2.new(1, 0),
@@ -880,6 +976,7 @@ local function buildUI()
 	styleMeter(progTrack, progressFill, 9, PALETTE.Tamarind, 1.5)
 
 	floorBadgeLabel = makeTextLabel(topPanel, {
+		textSize = 16,
 		size = UDim2.new(0.25, 0, 0, 22),
 		pos = UDim2.new(0.97, 0, 0, 34),
 		anchor = Vector2.new(1, 0),
@@ -894,12 +991,12 @@ local function buildUI()
 	actionRail.Name = "Actions"
 	actionRail.Position = UDim2.new(0, 16, 0.5, 0)
 	actionRail.AnchorPoint = Vector2.new(0, 0.5)
-	actionRail.Size = UDim2.fromOffset(88, 152)
+	actionRail.Size = UDim2.fromOffset(88, 236)
 	actionRail.BackgroundTransparency = 1
 	actionRail.Parent = screenGui
 
 	local menuBtn = makeChunkyButton(actionRail, {
-		size = UDim2.new(1, 0, 0, 64), pos = UDim2.fromOffset(0, 84),
+		size = UDim2.new(1, 0, 0, 64), pos = UDim2.fromOffset(0, 168),
 		bg = Color3.fromRGB(57, 137, 222), text = "", corner = 16,
 	})
 	menuBtn.Name = "Controls"
@@ -923,7 +1020,7 @@ local function buildUI()
 	topRight.Name = "ControlsDrawer"
 	topRight.Position = UDim2.new(1, 10, 0.5, 0)
 	topRight.AnchorPoint = Vector2.new(0, 0.5)
-	topRight.Size = UDim2.fromOffset(150, 196)
+	topRight.Size = UDim2.fromOffset(176, 243)
 	topRight.BackgroundColor3 = UPGRADE_INK
 	topRight.ZIndex = 5
 	topRight.Visible = false
@@ -940,6 +1037,7 @@ local function buildUI()
 	graphicsBtn = drawerButton(55, UPGRADE_ACCENT)
 	sprintBtn = drawerButton(102, PALETTE.BananaLeafDark)
 	camBtn = drawerButton(149, UPGRADE_ROW)
+	musicBtn = drawerButton(196, PALETTE.BananaLeafDark)
 	table.insert(connections, menuBtn.Activated:Connect(function()
 		topRight.Visible = not topRight.Visible
 	end))
@@ -959,6 +1057,7 @@ local function buildUI()
 
 	-- SYNCING PILL
 	syncingPill = makeTextLabel(screenGui, {
+		textSize = 18,
 		size = UDim2.new(0, 260, 0, 36),
 		pos = UDim2.new(0.5, 0, 0.25, 0),
 		anchor = Vector2.new(0.5, 0.5),
@@ -998,6 +1097,7 @@ local function buildUI()
 	styleMeter(vayiruTrack, vayiruBarFill, 10, PALETTE.TerracottaDark, 2)
 
 	vayiruLabel = makeTextLabel(vayiruTrack, {
+		textSize = 18,
 		size = UDim2.new(1, -10, 1, -4),
 		pos = UDim2.fromOffset(5, 2),
 		text = "Sugar: 90 mg/dL",
@@ -1015,6 +1115,7 @@ local function buildUI()
 	rupeesLabel = walletRow(39, "Rupees", Color3.fromRGB(174, 245, 211))
 	rupeesLabel.Size = UDim2.new(0.5, -36, 0, 24)
 	multLabel = makeTextLabel(leftCard, {
+		textSize = 15,
 		size = UDim2.new(0.49, -8, 0, 20), pos = UDim2.new(0.51, 0, 0, 44),
 		color = PALETTE.KolamCream, alignX = Enum.TextXAlignment.Right, font = FONT_MED,
 	})
@@ -1022,6 +1123,7 @@ local function buildUI()
 	karumbuLabel = walletRow(105, "Cane", Color3.fromRGB(216, 237, 152))
 
 	feverPill = makeTextLabel(leftCard, {
+		textSize = 17,
 		size = UDim2.new(1, -20, 0, 26),
 		pos = UDim2.fromOffset(0, 144),
 		text = "NEI FEVER!",
@@ -1058,6 +1160,7 @@ local function buildUI()
 		})
 		renderIcon(slotBtn, toolId, UDim2.new(1, -10, 0, 44), UDim2.fromOffset(5, 0))
 		local badge = makeTextLabel(slotBtn, {
+			textSize = 12,
 			size = UDim2.new(0.28, 0, 0, 16),
 			pos = UDim2.fromOffset(4, 4),
 			text = tostring(i),
@@ -1066,6 +1169,7 @@ local function buildUI()
 			font = FONT_MED,
 		})
 		local nameLbl = makeTextLabel(slotBtn, {
+			textSize = 16,
 			size = UDim2.new(1, -8, 0, 20),
 			pos = UDim2.fromOffset(4, 44),
 			text = toolId,
@@ -1085,6 +1189,7 @@ local function buildUI()
 	end
 
 	controlsHintLabel = makeTextLabel(screenGui, {
+		textSize = 15,
 		size = UDim2.new(0.48, 0, 0, 20),
 		pos = UDim2.new(0.5, 0, 1, -90),
 		anchor = Vector2.new(0.5, 1),
@@ -1099,7 +1204,7 @@ local function buildUI()
 	-- RIGHT-SIDE: UPGRADES TOGGLE BUTTON
 	upgradesToggleBtn = makeChunkyButton(actionRail, {
 		size = UDim2.new(1, 0, 0, 74),
-		pos = UDim2.fromOffset(0, 0),
+		pos = UDim2.fromOffset(0, 84),
 		bg = Color3.fromRGB(18, 157, 104),
 		strokeColor = PALETTE.BananaLeafDark,
 		strokeWidth = 3,
@@ -1108,6 +1213,7 @@ local function buildUI()
 	})
 
 	local upgradeCaption = makeTextLabel(upgradesToggleBtn, {
+		textSize = 17,
 		size = UDim2.new(1, -6, 0, 23), pos = UDim2.fromOffset(3, 47),
 		color = Color3.new(1, 1, 1),
 	})
@@ -1116,6 +1222,30 @@ local function buildUI()
 		iconBar(upgradesToggleBtn, -8, y, 23, 8, -32)
 		iconBar(upgradesToggleBtn, 8, y, 23, 8, 32)
 	end
+
+	-- SHOP BUTTON (Robux shop, above Upgrades)
+	shopToggleBtn = makeChunkyButton(actionRail, {
+		size = UDim2.new(1, 0, 0, 74),
+		pos = UDim2.fromOffset(0, 0),
+		bg = Color3.fromRGB(240, 168, 24),
+		strokeColor = Color3.fromRGB(150, 84, 10),
+		strokeWidth = 3,
+		text = "",
+		corner = 14,
+	})
+	shopToggleBtn.Name = "Shop"
+	local shopGlyph = makeTextLabel(shopToggleBtn, {
+		textSize = 34,
+		size = UDim2.new(1, -20, 0, 38), pos = UDim2.fromOffset(10, 6),
+		color = Color3.new(1, 1, 1), text = utf8.char(0xE002),
+	})
+	shopGlyph.Name = "Glyph"
+	local shopCaption = makeTextLabel(shopToggleBtn, {
+		textSize = 17,
+		size = UDim2.new(1, -6, 0, 23), pos = UDim2.fromOffset(3, 47),
+		color = Color3.new(1, 1, 1),
+	})
+	shopCaption.Name = "Caption"
 
 	upgradesDot = Instance.new("Frame")
 	upgradesDot.Size = UDim2.fromOffset(16, 16)
@@ -1128,56 +1258,8 @@ local function buildUI()
 	addStroke(upgradesDot, PALETTE.TerracottaDark, 2)
 
 	-- UPGRADES MODAL
-	upgradesModal = Instance.new("Frame")
-	upgradesModal.Name = "Upgrades"
-	upgradesModal.Size = UDim2.new(0.9, 0, 0.78, 0)
-	upgradesModal.Position = UDim2.new(0.5, 0, 0.5, 0)
-	upgradesModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	upgradesModal.BackgroundColor3 = UPGRADE_PANEL
-	upgradesModal.Visible = false
-	upgradesModal.Active = true
-	upgradesModal.ZIndex = 10
-	upgradesModal.Parent = screenGui
-	addCorner(upgradesModal, 18)
-	addStroke(upgradesModal, UPGRADE_INK, 4)
-	addUpgradeArt(upgradesModal, UPGRADE_ART.Panel, 18, 0.7)
-	local modalLimit = Instance.new("UISizeConstraint")
-	modalLimit.MaxSize = Vector2.new(720, 620)
-	modalLimit.Parent = upgradesModal
-
-	local header = Instance.new("Frame")
-	header.Name = "Header"
-	header.Size = UDim2.new(1, -20, 0, 46)
-	header.Position = UDim2.fromOffset(10, 8)
-	header.BackgroundColor3 = UPGRADE_ACCENT
-	header.ZIndex = 11
-	header.Parent = upgradesModal
-	addCorner(header, 12)
-	addStroke(header, UPGRADE_INK, 2)
-	addUpgradeArt(header, UPGRADE_ART.Header, 12, 0.25)
-
-	upgradesTitleLabel = makeTextLabel(header, {
-		size = UDim2.new(1, -116, 0, 38),
-		pos = UDim2.fromOffset(12, 4),
-		text = "Upgrades",
-		color = Color3.new(1, 1, 1),
-		font = Enum.Font.FredokaOne,
-		alignX = Enum.TextXAlignment.Left,
-		zIndex = 12,
-	})
-	upgradesTitleLabel.TextStrokeColor3 = UPGRADE_INK
-	upgradesTitleLabel.TextStrokeTransparency = 0.2
-
-	upgradesCloseBtn = makeChunkyButton(upgradesModal, {
-		size = UDim2.fromOffset(96, 36),
-		pos = UDim2.new(1, -14, 0, 12),
-		anchor = Vector2.new(1, 0),
-		bg = Color3.fromRGB(155, 39, 67),
-		strokeColor = UPGRADE_INK,
-		text = "Close",
-		corner = 10,
-		zIndex = 11,
-	})
+	upgradesModal, upgradesTitleLabel, upgradesCloseBtn =
+		makeWindow("Upgrades", UDim2.fromScale(0.9, 0.78), Vector2.new(720, 620), 10)
 
 	local tabsRow = Instance.new("Frame")
 	tabsRow.Size = UDim2.new(0.22, -10, 1, -74)
@@ -1238,6 +1320,7 @@ local function buildUI()
 		addUpgradeArt(card, UPGRADE_ART.Row, 12, 0.65)
 
 		local titleLbl = makeTextLabel(card, {
+			textSize = 20,
 			size = UDim2.new(0.45, 0, 0, 26),
 			pos = UDim2.fromOffset(12, 6),
 			text = id,
@@ -1246,6 +1329,7 @@ local function buildUI()
 			zIndex = 13,
 		})
 		local lvlLbl = makeTextLabel(card, {
+			textSize = 16,
 			size = UDim2.new(0.2, 0, 0, 22),
 			pos = UDim2.new(0.46, 0, 0, 8),
 			text = "Lv.0",
@@ -1255,6 +1339,7 @@ local function buildUI()
 			zIndex = 13,
 		})
 		local descLbl = makeTextLabel(card, {
+			textSize = 16,
 			size = UDim2.new(0.7, -24, 0, 22),
 			pos = UDim2.fromOffset(12, 34),
 			text = "",
@@ -1264,6 +1349,7 @@ local function buildUI()
 			zIndex = 13,
 		})
 		local statLbl = makeTextLabel(card, {
+			textSize = 16,
 			size = UDim2.new(0.7, -24, 0, 22),
 			pos = UDim2.fromOffset(12, 58),
 			text = "",
@@ -1299,66 +1385,43 @@ local function buildUI()
 	end
 
 	-- GRAPHICS MODAL
-	graphicsModal = Instance.new("Frame")
-	graphicsModal.Size = UDim2.new(0.66, 0, 0, 250)
-	graphicsModal.Position = UDim2.new(0.5, 0, 0.5, 0)
-	graphicsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	graphicsModal.BackgroundColor3 = PALETTE.KolamWhite
-	graphicsModal.Visible = false
-	graphicsModal.Active = true
-	graphicsModal.ZIndex = 15
-	graphicsModal.Parent = screenGui
-	stylePanel(graphicsModal, 18, PALETTE.TerracottaDark, 4)
-
-	graphicsTitleLabel = makeTextLabel(graphicsModal, {
-		size = UDim2.new(0.65, 0, 0, 36),
-		pos = UDim2.fromOffset(16, 12),
-		text = "Graphics Quality",
-		color = PALETTE.Tamarind,
-		alignX = Enum.TextXAlignment.Left,
-		zIndex = 16,
-	})
-
-	graphicsCloseBtn = makeChunkyButton(graphicsModal, {
-		size = UDim2.fromOffset(88, 34),
-		pos = UDim2.new(1, -14, 0, 12),
-		anchor = Vector2.new(1, 0),
-		bg = PALETTE.Terracotta,
-		text = "Close",
-		corner = 10,
-		zIndex = 16,
-	})
-
-	graphicsStatusLabel = makeTextLabel(graphicsModal, {
-		size = UDim2.new(1, -28, 0, 24),
-		pos = UDim2.fromOffset(14, 54),
-		text = "Active: Medium",
-		color = PALETTE.BananaLeafDark,
-		font = FONT_MED,
-		zIndex = 16,
-	})
+	graphicsModal, graphicsTitleLabel, graphicsCloseBtn =
+		makeWindow("Graphics", UDim2.new(0.9, 0, 0, 166), Vector2.new(580, 166), 15)
 
 	local gList = Instance.new("Frame")
-	gList.Size = UDim2.new(1, -28, 1, -96)
-	gList.Position = UDim2.fromOffset(14, 84)
+	gList.Size = UDim2.new(1, -28, 0, 46)
+	gList.Position = UDim2.fromOffset(14, WINDOW_TOP + 6)
 	gList.BackgroundTransparency = 1
 	gList.ZIndex = 16
 	gList.Parent = graphicsModal
 
 	local gLayout = Instance.new("UIGridLayout")
-	gLayout.CellSize = UDim2.new(0.5, -5, 0, 44)
+	gLayout.CellSize = UDim2.new(0.2, -7, 1, 0)
 	gLayout.CellPadding = UDim2.fromOffset(8, 8)
+	gLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	gLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gLayout.Parent = gList
 
-	for _, optName in { "Auto", "Low", "Medium", "High", "Ultra" } do
+	graphicsStatusLabel = makeTextLabel(graphicsModal, {
+		textSize = 17,
+		size = UDim2.new(1, -28, 0, 24),
+		pos = UDim2.fromOffset(14, 128),
+		color = PALETTE.KolamCream,
+		font = FONT_MED,
+		zIndex = 16,
+	})
+
+	for index, optName in { "Auto", "Low", "Medium", "High", "Ultra" } do
 		local gBtn, gStroke = makeChunkyButton(gList, {
-			size = UDim2.new(1, 0, 0, 40),
-			bg = PALETTE.KolamCream,
+			size = UDim2.fromScale(1, 1),
+			bg = UPGRADE_ROW,
+			strokeColor = UPGRADE_INK,
+			strokeWidth = 2,
 			text = optName,
-			textColor = PALETTE.Tamarind,
 			corner = 10,
 			zIndex = 16,
 		})
+		gBtn.LayoutOrder = index
 		table.insert(connections, gBtn.Activated:Connect(function()
 			FxController.setQualityMode(optName)
 			refreshGraphicsModal()
@@ -1367,84 +1430,99 @@ local function buildUI()
 	end
 
 	-- RESULTS MODAL ("PONGALO PONGAL!")
-	resultsModal = Instance.new("Frame")
-	resultsModal.Size = UDim2.new(0.72, 0, 0, 350)
-	resultsModal.Position = UDim2.new(0.5, 0, 0.5, 0)
-	resultsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	resultsModal.BackgroundColor3 = PALETTE.KolamWhite
-	resultsModal.Visible = false
-	resultsModal.Active = true
-	resultsModal.ZIndex = 20
-	resultsModal.Parent = screenGui
-	stylePanel(resultsModal, 22, PALETTE.Turmeric, 5)
+	-- The panel grows with its rows, so there is no hole when "NEW BEST TIME!" is hidden.
+	resultsModal = makePanel("Results", UDim2.new(0.9, 0, 0, 0), Vector2.new(560, 620), 20)
+	resultsModal.AutomaticSize = Enum.AutomaticSize.Y
+	resultsModal.Position = UDim2.new(0.5, 0, 0.5, 18) -- clear of the announcement banners above it
+	local resultsPad = Instance.new("UIPadding")
+	resultsPad.PaddingTop = UDim.new(0, 18)
+	resultsPad.PaddingBottom = UDim.new(0, 20)
+	resultsPad.PaddingLeft = UDim.new(0, 28)
+	resultsPad.PaddingRight = UDim.new(0, 28)
+	resultsPad.Parent = resultsModal
+	local resultsLayout = Instance.new("UIListLayout")
+	resultsLayout.Padding = UDim.new(0, 10)
+	resultsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	resultsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	resultsLayout.Parent = resultsModal
 
 	resultsTitleLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(1, -32, 0, 54),
-		pos = UDim2.fromOffset(16, 16),
-		text = "PONGALO PONGAL!",
-		color = PALETTE.Terracotta,
+		font = FONT_TITLE,
+		textSize = 40,
+		size = UDim2.new(1, 0, 0, 48),
+		color = UPGRADE_GOLD,
 		zIndex = 21,
 	})
+	resultsTitleLbl.LayoutOrder = 1
 	resultsSubLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(1, -32, 0, 28),
-		pos = UDim2.fromOffset(16, 70),
-		text = "",
-		color = PALETTE.Tamarind,
+		textSize = 20,
+		size = UDim2.new(1, 0, 0, 26),
+		color = PALETTE.KolamWhite,
 		font = FONT_MED,
 		zIndex = 21,
 	})
+	resultsSubLbl.LayoutOrder = 2
 	resultsBestLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(0.6, 0, 0, 32),
-		pos = UDim2.new(0.5, 0, 0, 106),
-		anchor = Vector2.new(0.5, 0),
-		text = "NEW BEST TIME!",
+		textSize = 20,
+		size = UDim2.fromOffset(240, 36),
 		color = PALETTE.Tamarind,
 		zIndex = 21,
 	})
-	resultsBestLbl.BackgroundColor3 = PALETTE.TurmericBright
+	resultsBestLbl.LayoutOrder = 3
+	resultsBestLbl.BackgroundColor3 = PALETTE.Turmeric
 	resultsBestLbl.BackgroundTransparency = 0
 	addCorner(resultsBestLbl, 10)
-	addStroke(resultsBestLbl, PALETTE.Terracotta, 2)
+	addStroke(resultsBestLbl, UPGRADE_INK, 2)
 
-	resultsTimeLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(1, -32, 0, 34),
-		pos = UDim2.fromOffset(16, 150),
-		text = "",
-		color = PALETTE.Tamarind,
-		zIndex = 21,
-	})
-	resultsEatenLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(0.5, -18, 0, 48),
-		pos = UDim2.fromOffset(16, 194),
-		text = "",
-		color = PALETTE.BananaLeafDark,
-		font = FONT_MED,
-		zIndex = 21,
-	})
-	resultsThangaLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(0.5, -18, 0, 48),
-		pos = UDim2.new(0.5, 2, 0, 194),
-		text = "",
-		color = Color3.fromRGB(175, 115, 10),
-		zIndex = 21,
-	})
+	for index, key in { "Results_Time", "Results_Eaten", "Results_Thanga" } do
+		local row = Instance.new("Frame")
+		row.Name = key
+		row.Size = UDim2.new(1, 0, 0, 44)
+		row.BackgroundColor3 = UPGRADE_ROW
+		row.LayoutOrder = 3 + index
+		row.ZIndex = 21
+		row.Parent = resultsModal
+		addCorner(row, 10)
+		addStroke(row, UPGRADE_INK, 2)
+		resultsRows[key] = {
+			name = makeTextLabel(row, {
+				textSize = 20,
+				size = UDim2.new(0.45, -14, 1, 0),
+				pos = UDim2.fromOffset(14, 0),
+				color = PALETTE.KolamWhite,
+				font = FONT_MED,
+				alignX = Enum.TextXAlignment.Left,
+				zIndex = 22,
+			}),
+			value = makeTextLabel(row, {
+				textSize = 22,
+				size = UDim2.new(0.55, -14, 1, 0),
+				pos = UDim2.fromScale(0.45, 0),
+				color = UPGRADE_GOLD,
+				alignX = Enum.TextXAlignment.Right,
+				zIndex = 22,
+			}),
+		}
+	end
+
 	resultsResetLbl = makeTextLabel(resultsModal, {
-		size = UDim2.new(1, -32, 0, 26),
-		pos = UDim2.fromOffset(16, 260),
-		text = "",
-		color = PALETTE.TerracottaDark,
+		textSize = 17,
+		size = UDim2.new(1, 0, 0, 24),
+		color = PALETTE.KolamCream,
 		font = FONT_MED,
 		zIndex = 21,
 	})
+	resultsResetLbl.LayoutOrder = 7
 	resultsCloseBtn = makeChunkyButton(resultsModal, {
 		size = UDim2.fromOffset(140, 40),
-		pos = UDim2.new(0.5, 0, 1, -16),
-		anchor = Vector2.new(0.5, 1),
-		bg = PALETTE.BananaLeaf,
+		bg = CLOSE_RED,
+		strokeColor = UPGRADE_INK,
+		strokeWidth = 2,
 		text = "Close",
-		corner = 12,
+		corner = 10,
 		zIndex = 21,
 	})
+	resultsCloseBtn.LayoutOrder = 8
 
 	-- BUTTON WIRING
 	table.insert(connections, langBtn.Activated:Connect(function()
@@ -1460,6 +1538,9 @@ local function buildUI()
 		if graphicsOpen then
 			upgradesOpen = false
 			upgradesModal.Visible = false
+			if shopHooks then
+				shopHooks.close()
+			end
 			refreshGraphicsModal()
 		end
 	end))
@@ -1476,6 +1557,9 @@ local function buildUI()
 		if upgradesOpen then
 			graphicsOpen = false
 			graphicsModal.Visible = false
+			if shopHooks then
+				shopHooks.close()
+			end
 			refreshUpgradeCards()
 		end
 	end))
@@ -1491,6 +1575,25 @@ local function buildUI()
 
 	table.insert(connections, camBtn.Activated:Connect(function()
 		InputController.toggleFirstPerson()
+	end))
+
+	table.insert(connections, musicBtn.Activated:Connect(function()
+		Sfx.setMusic(not Sfx.isMusicOn())
+		musicBtn.Text = Strings.get(if Sfx.isMusicOn() then "Hud_MusicOn" else "Hud_MusicOff", currentLang)
+		musicBtn.BackgroundColor3 = if Sfx.isMusicOn() then PALETTE.BananaLeafDark else UPGRADE_ROW
+	end))
+
+	table.insert(connections, shopToggleBtn.Activated:Connect(function()
+		topRight.Visible = false
+		if upgradesOpen then
+			upgradesOpen = false
+			upgradesModal.Visible = false
+		end
+		graphicsOpen = false
+		graphicsModal.Visible = false
+		if shopHooks then
+			shopHooks.toggle()
+		end
 	end))
 
 	table.insert(connections, resultsCloseBtn.Activated:Connect(function()
@@ -1607,8 +1710,34 @@ end
 -- True while a menu that needs a free cursor is open (used by MouseLock).
 function Hud.isModalOpen(): boolean
 	return (upgradesModal ~= nil and upgradesModal.Visible)
+		or (shopHooks ~= nil and shopHooks.isOpen())
 		or (graphicsModal ~= nil and graphicsModal.Visible)
 		or (resultsModal ~= nil and resultsModal.Visible)
+end
+
+function Hud.getLanguage(): string
+	return currentLang
+end
+
+function Hud.onLanguageChanged(fn: () -> ())
+	table.insert(languageListeners, fn)
+end
+
+-- Shared with ShopUI, so the shop is the same window with the same icons.
+Hud.makeWindow = makeWindow
+Hud.renderIcon = renderIcon
+Hud.WINDOW_TOP = WINDOW_TOP
+
+function Hud.getScreenGui(): ScreenGui
+	return screenGui
+end
+
+function Hud.getUpgradesButton(): GuiObject
+	return upgradesToggleBtn
+end
+
+function Hud.setShop(hooks: ShopHooks)
+	shopHooks = hooks
 end
 
 function Hud.onTierChanged()

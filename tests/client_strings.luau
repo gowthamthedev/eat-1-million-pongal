@@ -68,8 +68,7 @@ expectEq(Strings.get("NonExistentKey", "ta"), "NonExistentKey", "Unknown key ret
 expectEq(Strings.get("Hud_Max", "unknown_lang"), "MAX", "Unknown lang falls back to en")
 
 -- 6. Language cycling
-expectEq(Strings.nextLanguage("en"), "ta", "en -> ta")
-expectEq(Strings.nextLanguage("ta"), "tanglish", "ta -> tanglish")
+expectEq(Strings.nextLanguage("en"), "tanglish", "en -> tanglish")
 expectEq(Strings.nextLanguage("tanglish"), "en", "tanglish -> en")
 expectEq(Strings.nextLanguage(nil), "en", "nil -> en")
 

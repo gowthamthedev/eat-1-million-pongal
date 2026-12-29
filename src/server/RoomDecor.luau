@@ -199,7 +199,7 @@ local function hangingLantern(kit: Kit, parent: Instance, x: number, ceiling: nu
 	local light = Instance.new("PointLight")
 	light.Color = WARM_LIGHT
 	light.Range = range
-	light.Brightness = 1.5
+	light.Brightness = 0.85
 	light.Shadows = true -- without shadows the light leaks through the walls onto the outside
 	light.Parent = glow
 	m.Parent = parent
@@ -216,7 +216,7 @@ local function jaliWindow(kit: Kit, parent: Instance, x: number, y: number, zc: 
 	light.Color = Color3.fromRGB(255, 236, 205)
 	light.Range = 40
 	light.Angle = 75
-	light.Brightness = 2.2
+	light.Brightness = 1.25
 	light.Shadows = false
 	light.Parent = glow
 	for i = 0, 4 do
@@ -251,7 +251,7 @@ local function woodFire(kit: Kit, parent: Instance, x: number, y: number, z: num
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 140, 60)
 	light.Range = lightRange
-	light.Brightness = 2.2
+	light.Brightness = 1.25
 	light.Shadows = shadows
 	light.Parent = core
 	m.Parent = parent
@@ -286,7 +286,7 @@ local function bhogiCourtyard(kit: Kit, parent: Instance)
 	for i, f in { { 0, 0, 3.2, 6.5 }, { 0.8, 0.5, 2.2, 4.6 }, { -0.9, -0.4, 2.0, 4.0 }, { 0.2, -1.0, 1.6, 3.4 } } do
 		local tongue = kit.part(fireModel, with(NO_COLLIDE, { Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(f[3], f[4], f[3]),
 			CFrame = CFrame.new(bx + f[1], y + 1 + f[4] / 2, bz + f[2]), Color = if i == 1 then Color3.fromRGB(255, 150, 40) else Color3.fromRGB(255, 200, 80),
-			Material = Enum.Material.Neon, Transparency = 0.25, CastShadow = false }))
+			Material = Enum.Material.Neon, Transparency = 0.6, CastShadow = false }))
 		local fire = Instance.new("Fire")
 		fire.Size = f[3] * 2.4
 		fire.Heat = 14
@@ -297,7 +297,7 @@ local function bhogiCourtyard(kit: Kit, parent: Instance)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 140, 60)
 	light.Range = 40
-	light.Brightness = 3
+	light.Brightness = 0.7
 	light.Shadows = true
 	light.Parent = core
 	fireModel.Parent = parent
@@ -390,7 +390,7 @@ local function cattleShed(kit: Kit, parent: Instance)
 	end
 	-- Water trough along the back wall.
 	kit.box(parent, "Trough", kit.x0 + 1, y, kit.z1 - 26, kit.x0 + 4.4, y + 2.2, kit.z1 - 16, TEAK, Enum.Material.Wood)
-	kit.box(parent, "TroughWater", kit.x0 + 1.4, y + 1.2, kit.z1 - 25.6, kit.x0 + 4, y + 1.9, kit.z1 - 16.4, Color3.fromRGB(80, 130, 150), Enum.Material.Glass).Transparency = 0.3
+	kit.box(parent, "TroughWater", kit.x0 + 1.4, y + 1.6, kit.z1 - 25.6, kit.x0 + 4, y + 2.26, kit.z1 - 16.4, Color3.fromRGB(80, 130, 150), Enum.Material.Glass).Transparency = 0.3
 	-- Cattle bells hanging from the beams.
 	if kit.ceiling then
 		for i = 0, 5 do

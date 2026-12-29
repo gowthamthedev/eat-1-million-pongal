@@ -8,6 +8,19 @@ local profiles = {}
 local store
 local closing = false
 local pendingSaves = 0
+local resetHooks = {}
+
+-- fn(player) runs after every PlayerState.reset (a new run): shop perks re-apply here.
+function PlayerState.addResetHook(fn)
+	table.insert(resetHooks, fn)
+end
+
+-- Belly size = the Sweet Tooth upgrade's value times BellyMult (the VIP pass sets 1.5).
+function PlayerState.refreshCapacity(player)
+	local level = player:GetAttribute("Lvl_Vayiru") or 0
+	local base = Config.UPGRADES.Vayiru.values[level + 1] or Config.UPGRADES.Vayiru.values[1]
+	player:SetAttribute("VayiruMax", math.floor(base * (player:GetAttribute("BellyMult") or 1)))
+end
 
 function PlayerState.reset(player)
 	player:SetAttribute("Vayiru", 0)
@@ -25,6 +38,9 @@ function PlayerState.reset(player)
 	local profile = profiles[player]
 	if profile then
 		profile.nextUse = nil
+	end
+	for _, hook in resetHooks do
+		hook(player)
 	end
 end
 
@@ -140,7 +156,7 @@ function PlayerState.addThanga(player, delta)
 end
 
 local function save(player, profile)
-	if profile.saving or not store or (profile.earned == 0 and not profile.sessionBest) then
+	if profile.saving or not store or (profile.earned == 0 and not profile.sessionBest and not profile.guideChanged) then
 		return
 	end
 	profile.saving = true
@@ -152,12 +168,22 @@ local function save(player, profile)
 			if previousBest then
 				newBest = math.min(previousBest, newBest or previousBest)
 			end
-			return {thanga = balance(old) + profile.earned, best = newBest}
+			local guide = profile.guideChanged or (type(old) == "table" and old.guide == true)
+			return {thanga = balance(old) + profile.earned, best = newBest, guide = guide or nil}
 		end)
 	end)
 	pendingSaves -= 1
 	if not ok then
 		warn("Pongal player save failed", player.UserId, err)
+	end
+end
+
+-- The first-time guide is finished (or skipped): remember it so it never shows again.
+function PlayerState.markGuideDone(player)
+	local profile = profiles[player]
+	if profile and not player:GetAttribute("GuideDone") then
+		profile.guideChanged = true
+		player:SetAttribute("GuideDone", true)
 	end
 end
 
@@ -195,6 +221,9 @@ function PlayerState.start(onJoin)
 					profile.best = math.min(profile.best or profile.sessionBest, profile.sessionBest)
 				end
 				player:SetAttribute("ThangaKaasu", balance(record) + profile.earned)
+				if type(record) == "table" and record.guide == true then
+					player:SetAttribute("GuideDone", true)
+				end
 			else
 				warn("Pongal player load failed", player.UserId, record)
 			end

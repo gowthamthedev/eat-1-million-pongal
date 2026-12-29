@@ -135,23 +135,25 @@ Config.UPGRADE_ORDER = {
 Config.UPGRADES = {
 	Vayiru = {
 		name = "Sweet Tooth", desc = "Eat more sakkarai pongal before you need the doctor.", category = "Vayiru",
-		values = { 300, 600, 1100, 1800, 2800, 4200, 6000, 8500, 12000, 17000, 25000 },
-		costs = { 80, 250, 600, 1200, 2500, 4500, 8000, 14000, 22000, 33000 },
+		-- Pacing (Dec 29, tools/pace model): a smaller top belly means more clinic trips, so a solo
+		-- run lasts ~25-35 min (2 players ~15-19, 4 players ~10-12). Was 300..25000 (solo ~8-11 min).
+		values = { 300, 480, 720, 1050, 1450, 1950, 2600, 3400, 4300, 5300, 6500 },
+		costs = { 100, 300, 700, 1400, 2600, 4400, 7000, 10500, 15000, 21000 },
 	},
 	CashBonus = {
 		name = "Doctor Bonus", desc = "The doctor pays more for every sugar check.", category = "Vayiru",
 		values = { 1, 1.25, 1.5, 1.75, 2, 2.5 },
-		costs = { 300, 2500, 15000, 52500, 150000 },
+		costs = { 500, 4000, 15000, 40000, 90000 },
 	},
 
-	Unlock_Spoon = { name = "Unlock Spoon", desc = "Scoops every pongal around where you aim.", category = "Spoon", values = { 0, 1 }, costs = { 450 } },
+	Unlock_Spoon = { name = "Unlock Spoon", desc = "Scoops every pongal around where you aim.", category = "Spoon", values = { 0, 1 }, costs = { 600 } },
 	Spoon_Size = { name = "Size", desc = "Bigger scoops.", category = "Spoon", requires = "Unlock_Spoon",
 		values = { 1.6, 2.0, 2.4, 2.8, 3.2 }, costs = { 250, 400, 600, 900 } },
 	Spoon_Speed = { name = "Speed", desc = "Scoop more often.", category = "Spoon", requires = "Unlock_Spoon",
 		values = { 0.35, 0.30, 0.26, 0.22, 0.18 }, costs = { 300, 450, 700, 1000 } },
 
 	Unlock_Kadai = { name = "Unlock Kadai", desc = "Swing it to scoop everything in front of you.", category = "Kadai",
-		requiresMaxed = { "Spoon_Size", "Spoon_Speed" }, values = { 0, 1 }, costs = { 2200 } },
+		requiresMaxed = { "Spoon_Size", "Spoon_Speed" }, values = { 0, 1 }, costs = { 3500 } },
 	Kadai_Reach = { name = "Reach", desc = "Scoops farther ahead.", category = "Kadai", requires = "Unlock_Kadai",
 		values = { 5, 6, 7, 8, 9 }, costs = { 2200, 3500, 5500, 8500 } },
 	Kadai_Width = { name = "Width", desc = "Wider swing (degrees).", category = "Kadai", requires = "Unlock_Kadai",
@@ -160,7 +162,7 @@ Config.UPGRADES = {
 		values = { 0.40, 0.35, 0.30, 0.26, 0.22 }, costs = { 3000, 4500, 7000, 11000 } },
 
 	Unlock_Anda = { name = "Unlock Anda", desc = "Slam it down to dig straight through the pile.", category = "Anda",
-		requiresMaxed = { "Kadai_Reach", "Kadai_Width", "Kadai_Speed" }, values = { 0, 1 }, costs = { 40000 } },
+		requiresMaxed = { "Kadai_Reach", "Kadai_Width", "Kadai_Speed" }, values = { 0, 1 }, costs = { 35000 } },
 	Anda_Radius = { name = "Size", desc = "Wider hole.", category = "Anda", requires = "Unlock_Anda",
 		values = { 2, 2.5, 3, 3.5, 4 }, costs = { 36000, 45000, 55000, 65000 } },
 	Anda_Depth = { name = "Depth", desc = "Digs deeper per slam.", category = "Anda", requires = "Unlock_Anda",

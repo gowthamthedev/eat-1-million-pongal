@@ -213,7 +213,8 @@ local function well(kit: RoomDecor.Kit, parent: Instance, x: number, y: number, 
 	local m = Instance.new("Model")
 	m.Name = "Well"
 	kit.vertCyl(m, "Ring", x, y, z, 3, 7, Color3.fromRGB(150, 140, 130), Enum.Material.Cobblestone)
-	kit.vertCyl(m, "Water", x, y, z, 2.6, 5.6, Color3.fromRGB(40, 80, 96), Enum.Material.Glass, DECOR)
+	-- Filled to the brim (Dec 29) so the water, and its caustics, show above the solid ring.
+	kit.vertCyl(m, "Water", x, y, z, 3.04, 5.6, Color3.fromRGB(40, 80, 96), Enum.Material.Glass, DECOR)
 	for side = -1, 1, 2 do
 		kit.box(m, "Post", x + side * 3.2 - 0.3, y + 3, z - 0.3, x + side * 3.2 + 0.3, y + 9, z + 0.3, TEAK, Enum.Material.Wood)
 	end

@@ -8,9 +8,11 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Fonts = require(ReplicatedStorage.Shared.Fonts)
 
 local RoomDecor = require(script.Parent:WaitForChild("RoomDecor"))
 local HouseExterior = require(script.Parent:WaitForChild("HouseExterior"))
+local SurfaceDetail = require(script.Parent:WaitForChild("SurfaceDetail"))
 
 local MapBuilder = {}
 
@@ -20,7 +22,8 @@ local OX, OY, OZ = Config.ORIGIN.x, Config.ORIGIN.y, Config.ORIGIN.z
 local WW = Config.WALKWAY_WIDTH
 
 local STOREY_NAMES = { [0] = "MAATTU PONGAL SHED", [1] = "THAI PONGAL STREET", [2] = "BHOGI COURTYARD" }
-local STOREY_TAMIL = { [0] = "மாட்டுப் பொங்கல்", [1] = "தைப் பொங்கல்", [2] = "போகி" }
+-- Pongal's days in order, top floor first. English: Roblox can't draw Tamil letters (see Fonts).
+local STOREY_DAY = { [2] = "Floor 1 · Pongal Day 1", [1] = "Floor 2 · Pongal Day 2", [0] = "Floor 3 · Pongal Day 3" }
 
 local PALETTE = {
 	turmeric = Color3.fromRGB(236, 180, 40),
@@ -69,23 +72,29 @@ local function slabTop(k: number): number
 	return OY + (k * Config.STOREY_HEIGHT + 1) * C
 end
 
-local function label(parent: BasePart, text: string, sub: string?, size: UDim2?, height: number?)
+local SIGN_BRIGHTNESS = 1.3 -- undoes Lighting.ExposureCompensation (-0.4), so signs stay crisp
+
+-- size is in studs (UDim2.fromScale), so a sign keeps its place in the room. In pixels it grew as you
+-- walked away, until half of it was inside the wall and cut off.
+local function label(parent: BasePart, text: string, sub: string?, size: UDim2, height: number?)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = size or UDim2.fromOffset(260, 90)
+	gui.Size = size
 	gui.StudsOffset = Vector3.new(0, height or 4, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 120
 	gui.LightInfluence = 0
+	gui.Brightness = SIGN_BRIGHTNESS
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, sub and 0.62 or 1)
 	t.BackgroundTransparency = 1
 	t.Text = text
 	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
+	t.FontFace = Fonts.Title
 	t.TextColor3 = PALETTE.kolam
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = PALETTE.terracotta
+	stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize -- a share of the text size
+	stroke.Thickness = 0.1
+	stroke.Color = Color3.fromRGB(110, 44, 22) -- dark enough to read on the cream walls
 	stroke.Parent = t
 	t.Parent = gui
 	if sub then
@@ -95,10 +104,11 @@ local function label(parent: BasePart, text: string, sub: string?, size: UDim2?,
 		s.BackgroundTransparency = 1
 		s.Text = sub
 		s.TextScaled = true
-		s.Font = Enum.Font.BuilderSansBold
+		s.FontFace = Fonts.Strong
 		s.TextColor3 = PALETTE.turmeric
 		local s2 = Instance.new("UIStroke")
-		s2.Thickness = 2
+		s2.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
+		s2.Thickness = 0.1
 		s2.Color = Color3.fromRGB(60, 30, 10)
 		s2.Parent = s
 		s.Parent = gui
@@ -121,7 +131,7 @@ local function lamp(parent: Instance, x: number, y: number, z: number)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 170, 90)
 	light.Range = 22
-	light.Brightness = 1.6
+	light.Brightness = 0.4 -- it stands right beside the wall, which it was bleaching yellow
 	light.Shadows = true
 	light.Parent = flame
 	m.Parent = parent
@@ -262,12 +272,13 @@ local function clinic(parent: Instance, x: number, y: number, z: number): Model
 	gui.Face = Enum.NormalId.Right
 	gui.PixelsPerStud = 60
 	gui.LightInfluence = 0
+	gui.Brightness = SIGN_BRIGHTNESS
 	local reading = Instance.new("TextLabel")
 	reading.Size = UDim2.fromScale(1, 1)
 	reading.BackgroundTransparency = 1
 	reading.Text = "90\nmg/dL"
-	reading.TextScaled = true
-	reading.Font = Enum.Font.Code
+	reading.FontFace = Fonts.Mono
+	Fonts.fit(reading, 32)
 	reading.TextColor3 = Color3.fromRGB(20, 40, 24)
 	reading.Parent = gui
 	gui.Parent = screen
@@ -326,16 +337,17 @@ local function clinic(parent: Instance, x: number, y: number, z: number): Model
 		{ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal, CFrame = base * CFrame.new(Vector3.new(0.42, 2.62, -0.58) * S) * CFrame.Angles(0, math.rad(90), 0) })
 	body("Badge", Vector3.new(0.5, 0.3, 0.05), Vector3.new(-0.6, 3.5, -0.52), Color3.fromRGB(40, 110, 200))
 
-	-- Red cross sign on the back wall.
+	-- Red cross sign on the back wall, beside the clinic's name (it used to sit right behind it).
+	local crossZ = z - 10
 	local wallX = x - 9.6
-	part(m, { Name = "CrossPanel", Size = Vector3.new(0.3, 6, 6), CFrame = CFrame.new(wallX, y + 12, z),
+	part(m, { Name = "CrossPanel", Size = Vector3.new(0.3, 6, 6), CFrame = CFrame.new(wallX, y + 12, crossZ),
 		Color = white, Material = Enum.Material.SmoothPlastic })
-	part(m, { Name = "Cross", Size = Vector3.new(0.4, 4.4, 1.4), CFrame = CFrame.new(wallX + 0.1, y + 12, z),
+	part(m, { Name = "Cross", Size = Vector3.new(0.4, 4.4, 1.4), CFrame = CFrame.new(wallX + 0.1, y + 12, crossZ),
 		Color = red, Material = Enum.Material.SmoothPlastic, CanCollide = false })
-	part(m, { Name = "Cross", Size = Vector3.new(0.4, 1.4, 4.4), CFrame = CFrame.new(wallX + 0.1, y + 12, z),
+	part(m, { Name = "Cross", Size = Vector3.new(0.4, 1.4, 4.4), CFrame = CFrame.new(wallX + 0.1, y + 12, crossZ),
 		Color = red, Material = Enum.Material.SmoothPlastic, CanCollide = false })
 
-	label(desk, "DR. MAMA'S CLINIC", "Sell your blood sugar! [E]", UDim2.fromOffset(320, 100), 9)
+	label(desk, "DR. MAMA'S CLINIC", "Sell your blood sugar! [E]", UDim2.fromScale(14, 3.6), 9)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "DepositPrompt"
 	prompt.ActionText = "Check Sugar"
@@ -367,11 +379,42 @@ local function vault(parent: Instance): Model
 	part(m, { Name = "Band", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, w * 0.97, w * 0.97),
 		CFrame = CFrame.new(cx, y1 + w * 0.3, cz) * CFrame.Angles(0, 0, math.rad(90)), Color = PALETTE.kumkum, Material = Enum.Material.SmoothPlastic, CanCollide = false })
 	local glow = Instance.new("PointLight")
-	glow.Color = Color3.fromRGB(255, 200, 90)
+	glow.Color = Color3.fromRGB(255, 226, 170)
 	glow.Range = 30
-	glow.Brightness = 2
-	glow.Parent = pot
-	label(pot, "THANGA PAANAI", "Eat 10 Lakh pongal to open!", UDim2.fromOffset(300, 100))
+	glow.Brightness = 0.9
+	-- In front of the pot, on the side players dig in from, so it lights the gold (not from inside it).
+	local glowAt = Instance.new("Attachment")
+	glowAt.Position = Vector3.new(-9, 7, -9)
+	glowAt.Parent = pot
+	glow.Parent = glowAt
+	label(pot, "THANGA PAANAI", "Eat 10 Lakh pongal to open!", UDim2.fromScale(12, 3.4), 6.4)
+	-- The real pot shape: the same Anda model as the tool and the HUD counter. The ball, lid and band
+	-- above stay as its (hidden) solid body, and show only if the model can't load.
+	task.spawn(function()
+		local ok, mesh = pcall(function()
+			return game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri("rbxassetid://100231306167922"), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+			})
+		end)
+		if not ok or not pot.Parent then
+			return
+		end
+		local shown = mesh :: MeshPart
+		local raw = shown.MeshSize
+		shown.Name = "PaanaiMesh"
+		shown.Size = raw * (w * 0.8 / math.max(raw.X, raw.Z))
+		shown.CFrame = CFrame.new(cx, y1 + shown.Size.Y / 2, cz)
+		shown.Anchored = true
+		shown.CanCollide = false
+		shown.CanQuery = false
+		shown.CanTouch = false
+		shown.Material = Enum.Material.Metal
+		shown.Color = Color3.fromRGB(255, 205, 80)
+		shown.Parent = m
+		for _, name in { "BrassPaanai", "Lid", "Band" } do
+			(m:FindFirstChild(name) :: BasePart).Transparency = 1
+		end
+	end)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "VaultPrompt"
 	prompt.ActionText = "Open the Paanai"
@@ -401,18 +444,22 @@ local function setupLighting()
 	Lighting.GeographicLatitude = 55
 	Lighting.ClockTime = 15.3
 	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0
+	-- Dec 29: at 0, with the lamps at full, the cream walls burned out to flat yellow-white and lost
+	-- their plaster. Exposure, every lamp and the saturation came down together.
+	Lighting.ExposureCompensation = -0.4
 	Lighting.Ambient = Color3.fromRGB(132, 124, 114)
 	Lighting.OutdoorAmbient = Color3.fromRGB(160, 150, 140)
 	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.8
+	-- Dec 29: full sky reflections on the polished red-oxide floor, brass and water (Roblox has no
+	-- planar reflections; low-roughness PBR maps reflecting the sky are the nearest thing).
+	Lighting.EnvironmentSpecularScale = 1
 	pcall(function()
 		(Lighting :: any).ShadowSoftness = 0.45
 	end)
 	if not Lighting:FindFirstChild("PongalGrade") then
 		local grade = Instance.new("ColorCorrectionEffect")
 		grade.Name = "PongalGrade"
-		grade.Saturation = 0.15
+		grade.Saturation = 0.1
 		grade.Contrast = 0.06
 		grade.Brightness = 0.02
 		grade.TintColor = Color3.fromRGB(255, 252, 246)
@@ -475,7 +522,7 @@ local function lift(storey: Model, k: number)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 196, 120)
 	light.Range = 16
-	light.Brightness = 1.4
+	light.Brightness = 0.8
 	light.Shadows = true -- keeps the glow inside the cabin (it leaked through the lift tower)
 	light.Parent = bulb
 	if k > 0 then
@@ -524,8 +571,8 @@ local function lift(storey: Model, k: number)
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 0.55)
 	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.FredokaOne
-	title.TextScaled = true
+	title.FontFace = Fonts.Title
+	Fonts.fit(title, 46)
 	title.TextColor3 = PALETTE.turmeric
 	title.Text = if k > 0 then string.format("LIFT · DOWN TO FLOOR %d", Config.STOREYS - k + 1) else "LIFT"
 	title.Parent = gui
@@ -533,8 +580,8 @@ local function lift(storey: Model, k: number)
 	status.Size = UDim2.fromScale(1, 0.4)
 	status.Position = UDim2.fromScale(0, 0.57)
 	status.BackgroundTransparency = 1
-	status.Font = Enum.Font.BuilderSansBold
-	status.TextScaled = true
+	status.FontFace = Fonts.Strong
+	Fonts.fit(status, 40)
 	status.TextColor3 = PALETTE.kolam
 	status.Text = liftStatusText(k, k == 0, 0)
 	status.Parent = gui
@@ -685,7 +732,7 @@ function MapBuilder.build()
 		-- Storey sign above the walkway.
 		local signPost = part(storey, { Name = "Sign", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = CFrame.new(OX - WW / 2, walkTop + 18, OZ + 22),
 			Transparency = 1, CanCollide = false })
-		label(signPost, STOREY_NAMES[k], STOREY_TAMIL[k], UDim2.fromOffset(420, 120))
+		label(signPost, STOREY_NAMES[k], STOREY_DAY[k], UDim2.fromScale(20, 4.4))
 		-- Room dressing (pillars, kolams, lamps, lights, the floor's festival set piece).
 		RoomDecor.build(storey, k, {
 			part = part, box = box, vertCyl = vertCyl, lamp = lamp, kolam = kolam, sugarcane = sugarcane,
@@ -742,6 +789,8 @@ function MapBuilder.build()
 	end
 	spawn.Parent = map
 
+	-- Dec 29: PBR textures, decals, window interiors, ground splats and caustics (SurfaceDetail).
+	SurfaceDetail.apply(map)
 	map.Parent = workspace
 	return map
 end

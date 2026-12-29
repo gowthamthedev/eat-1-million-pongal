@@ -6,7 +6,9 @@ local Strings = {}
 
 export type Lang = "en" | "ta" | "tanglish"
 
-Strings.LANGUAGES = { "en", "ta", "tanglish" } :: { Lang }
+-- What the language button cycles through. Tamil ("ta") is off: Roblox has no Tamil font, so every
+-- letter draws as an empty box. The translations stay; put "ta" back when Roblox adds a font.
+Strings.LANGUAGES = { "en", "tanglish" } :: { Lang }
 
 Strings.LANGUAGE_LABELS = {
 	en = "EN",
@@ -44,9 +46,9 @@ local DATA: { [string]: { en: string, ta: string, tanglish: string } } = {
 		tanglish = "Sugar: {cur} mg/dL",
 	},
 	Hud_SugarRush = {
-		en = "Sugar: {cur} mg/dL  RUSH!",
+		en = "Sugar: {cur} mg/dL · RUSH!",
 		ta = "சர்க்கரை: {cur} mg/dL  வேகம்!",
-		tanglish = "Sugar: {cur} mg/dL  RUSH!",
+		tanglish = "Sugar: {cur} mg/dL · RUSH!",
 	},
 	Hud_Full = {
 		en = "SUGAR 500! See the Doctor!",
@@ -217,9 +219,9 @@ local DATA: { [string]: { en: string, ta: string, tanglish: string } } = {
 		tanglish = "Sweet Tooth",
 	},
 	Upg_Vayiru_Desc = {
-		en = "Eat more sakkarai pongal before you need the doctor.",
+		en = "Eat more pongal before you need the doctor.",
 		ta = "டாக்டரிடம் போகும் முன் அதிக சர்க்கரைப் பொங்கல் சாப்பிடலாம்.",
-		tanglish = "Doctor kitta poradhuku munnaadi innum neraya sakkarai pongal saapdu.",
+		tanglish = "Doctor kitta pora munnaadi innum neraya saapdu.",
 	},
 	Upg_CashBonus_Name = {
 		en = "Doctor Bonus",
@@ -229,7 +231,7 @@ local DATA: { [string]: { en: string, ta: string, tanglish: string } } = {
 	Upg_CashBonus_Desc = {
 		en = "The doctor pays more for every sugar check.",
 		ta = "ஒவ்வொரு சர்க்கரை சோதனைக்கும் டாக்டர் அதிக ரூபாய் தருவார்.",
-		tanglish = "Ovvoru sugar check-kum doctor extra rupees kudupaaru.",
+		tanglish = "Ovvoru check-kum doctor extra rupees kudupaaru.",
 	},
 	Upg_Unlock_Spoon_Name = {
 		en = "Unlock Spoon",
@@ -495,25 +497,70 @@ local DATA: { [string]: { en: string, ta: string, tanglish: string } } = {
 		tanglish = "NEW BEST TIME!",
 	},
 	Results_Time = {
-		en = "Run Time: {time}",
-		ta = "நேரம்: {time}",
-		tanglish = "Run Time: {time}",
+		en = "Run Time",
+		ta = "நேரம்",
+		tanglish = "Run Time",
 	},
 	Results_Eaten = {
-		en = "Pongal Eaten: {eaten}",
-		ta = "சாப்பிட்ட பொங்கல்: {eaten}",
-		tanglish = "Saapitta Pongal: {eaten}",
+		en = "Pongal Eaten",
+		ta = "சாப்பிட்ட பொங்கல்",
+		tanglish = "Saapitta Pongal",
 	},
 	Results_Thanga = {
-		en = "Vault Bonus: +{thanga} Thanga Kaasu",
-		ta = "பெட்டக போனஸ்: +{thanga} தங்கக் காசு",
-		tanglish = "Vault Bonus: +{thanga} Thanga Kaasu",
+		en = "Vault Bonus",
+		ta = "பெட்டக போனஸ்",
+		tanglish = "Vault Bonus",
+	},
+	Results_ThangaValue = {
+		en = "+{thanga} Thanga Kaasu",
+		ta = "+{thanga} தங்கக் காசு",
+		tanglish = "+{thanga} Thanga Kaasu",
 	},
 	Results_Resetting = {
 		en = "Next pot cooking soon...",
 		ta = "அடுத்த பானை விரைவில் தயாராகும்...",
 		tanglish = "Adutha pot seekiram ready aagum...",
 	},
+	-- Robux shop (Claude, Dec 29)
+	Shop_Button = { en = "Shop", ta = "கடை", tanglish = "Kadai" },
+	Shop_Title = { en = "Pongal Shop", ta = "பொங்கல் கடை", tanglish = "Pongal Kadai" },
+	Shop_Passes = { en = "Yours forever", ta = "என்றும் உனக்கே", tanglish = "Eppovum unakku thaan" },
+	Shop_Products = { en = "This run only", ta = "இந்த ஓட்டத்துக்கு மட்டும்", tanglish = "Indha run-ku mattum" },
+	Shop_Owned = { en = "OWNED", ta = "உன்னிடம் உள்ளது", tanglish = "IRUKKU" },
+	Shop_Soon = { en = "SOON", ta = "விரைவில்", tanglish = "SEEKIRAM" },
+	Shop_FreeTest = { en = "TEST FREE", ta = "சோதனை இலவசம்", tanglish = "TEST FREE" },
+	Shop_DoubleRupees_Name = { en = "2x Rupees", ta = "2x ரூபாய்", tanglish = "2x Rupees" },
+	Shop_DoubleRupees_Desc = { en = "Doctor Mama pays double, every visit.", ta = "டாக்டர் மாமா ஒவ்வொரு முறையும் இரட்டிப்பு தருவார்.", tanglish = "Doctor Mama double-a tharuvaaru, every time." },
+	Shop_AutoSell_Name = { en = "Auto-Sell", ta = "தானாக விற்பனை", tanglish = "Auto-Sell" },
+	Shop_AutoSell_Desc = { en = "A full belly sells itself. No running to the clinic.", ta = "வயிறு நிரம்பினால் தானாக விற்கும். கிளினிக்கு ஓட வேண்டாம்.", tanglish = "Vayiru full aana thaana sell aagum. Clinic-ku oda vendaam." },
+	Shop_VIP_Name = { en = "VIP Belly", ta = "VIP வயிறு", tanglish = "VIP Vayiru" },
+	Shop_VIP_Desc = { en = "Your belly holds 50% more pongal.", ta = "உன் வயிறு 50% கூடுதல் பொங்கல் பிடிக்கும்.", tanglish = "Un vayiru 50% extra pongal pudikkum." },
+	Shop_StarterPack_Name = { en = "Starter Pack", ta = "தொடக்க பெட்டி", tanglish = "Starter Pack" },
+	Shop_StarterPack_Desc = { en = "+₹1,500 and 3 pressure cooker blasts.", ta = "+₹1,500 மற்றும் 3 குக்கர் வெடிப்புகள்.", tanglish = "+₹1,500 um 3 cooker blast-um." },
+	Shop_SpoonNow_Name = { en = "Spoon Now", ta = "உடனே கரண்டி", tanglish = "Udane Spoon" },
+	Shop_SpoonNow_Desc = { en = "Unlock the Spoon right away.", ta = "கரண்டியை இப்போதே திற.", tanglish = "Spoon-a ippove unlock pannu." },
+	Shop_KadaiNow_Name = { en = "Kadai Now", ta = "உடனே கடாய்", tanglish = "Udane Kadai" },
+	Shop_KadaiNow_Desc = { en = "Unlock the Spoon and the Kadai right away.", ta = "கரண்டி, கடாய் இரண்டையும் இப்போதே திற.", tanglish = "Spoon-um Kadai-um ippove unlock." },
+	Shop_CookerBlast_Name = { en = "Cooker Blasts", ta = "குக்கர் வெடிப்பு", tanglish = "Cooker Blast" },
+	Shop_CookerBlast_Desc = { en = "+5 pressure cooker blasts. Whistle!", ta = "+5 குக்கர் வெடிப்புகள். விசில்!", tanglish = "+5 cooker blast. Whistle podu!" },
+	ShopThanks = { en = "{item} is yours! Nandri!", ta = "{item} உனக்கு! நன்றி!", tanglish = "{item} unakku! Nandri!" },
+	ShopFailed = { en = "{reason}", ta = "{reason}", tanglish = "{reason}" },
+	ShopReason_Owned = { en = "You already have that.", ta = "அது ஏற்கனவே உன்னிடம் உள்ளது.", tanglish = "Adhu already irukku." },
+	ShopReason_NotNow = { en = "Wait for the next run to start.", ta = "அடுத்த ஓட்டம் தொடங்கும் வரை காத்திரு.", tanglish = "Next run start aagura varaikkum wait pannu." },
+	ShopReason_Soon = { en = "The shop opens at launch!", ta = "வெளியீட்டில் கடை திறக்கும்!", tanglish = "Launch-la kadai open aagum!" },
+
+	-- First-time guide (Claude, Dec 29)
+	Guide_Eat = { en = "Hold click on the sweet pongal to eat it!", ta = "சர்க்கரை பொங்கலை சாப்பிட கிளிக்கை அழுத்திப் பிடி!", tanglish = "Pongal mela click-a pudichu saapdu!" },
+	Guide_EatTouch = { en = "Hold your finger on the sweet pongal to eat it!", ta = "பொங்கலின் மேல் விரலை வைத்து சாப்பிடு!", tanglish = "Pongal mela finger vechu saapdu!" },
+	Guide_Sell = { en = "Sugar rising! Go to Doctor Mama and sell your pongal for rupees.", ta = "சர்க்கரை ஏறுது! டாக்டர் மாமாவிடம் போய் பொங்கலை ரூபாய்க்கு விற்.", tanglish = "Sugar yerudhu! Doctor Mama kitta poi pongal-a rupees-ku vithudu." },
+	Guide_Upgrade = { en = "Open Upgrades and buy Sweet Tooth to eat more.", ta = "மேம்பாடுகளைத் திறந்து அதிகம் சாப்பிட இனிப்புப் பல்லை வாங்கு.", tanglish = "Upgrades open panni Sweet Tooth vaangu, innum neraya saapdalaam." },
+	Guide_Done = { en = "You're ready! Eat 1 million pongal together and open the vault!", ta = "தயார்! எல்லோரும் சேர்ந்து 10 லட்சம் பொங்கல் சாப்பிட்டு பெட்டகத்தைத் திற!", tanglish = "Ready! Ellarum serndhu 10 lakh pongal saapdu, vault-a open pannu!" },
+	Guide_Skip = { en = "Skip", ta = "தவிர்", tanglish = "Skip" },
+	Guide_Doctor = { en = "DOCTOR MAMA", ta = "டாக்டர் மாமா", tanglish = "DOCTOR MAMA" },
+
+	-- Sound (Claude, Dec 29)
+	Hud_MusicOn = { en = "Music: On", ta = "இசை: ஆன்", tanglish = "Music: On" },
+	Hud_MusicOff = { en = "Music: Off", ta = "இசை: ஆஃப்", tanglish = "Music: Off" },
 }
 
 Strings.DATA = DATA
